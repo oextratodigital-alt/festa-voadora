@@ -79,7 +79,7 @@ form{display:grid;gap:15px;margin-top:22px}
 .preco button,.preco .btn{width:100%}
 .nota{font-size:14px;margin:14px 0 0}ol.nota{padding-left:20px}#painel h3{margin-top:34px}#painel details{margin-top:20px;background:var(--pale);border-radius:16px;padding:14px 18px}#painel summary{font-weight:800;cursor:pointer;min-height:30px}button:disabled{opacity:.45;cursor:default}
 .faq{background:var(--pale)}
-.faq .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:22px}
+.faq .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:22px}
 footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
 #volta{display:block;background:var(--ink);color:#fff;font-weight:800;text-align:center;padding:14px 20px}#entrega{min-height:100vh}#entrega .wrap{max-width:560px}.caixa{background:#fff;border-radius:26px;padding:28px 24px}.caixa button,.caixa .btn{width:100%;margin-top:14px}.sec{border:2px solid #9fc4d8}#painel{min-height:100vh;background:#fff}#painel .wrap{max-width:680px}#painel label,#painel button{margin-top:18px}
 @media(max-width:820px){.hero{padding-top:22px}.hero .wrap{gap:30px}.brand{margin-bottom:20px}.hero .wrap,.monte .wrap{grid-template-columns:minmax(0,1fr)}.phone{max-width:320px}.tg{grid-template-columns:repeat(2,minmax(0,1fr))}.faq .g{grid-template-columns:minmax(0,1fr);gap:20px}}
@@ -111,11 +111,13 @@ footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
     <div class="acts"><button type="submit">Testar com estes dados</button></div>
   </form></div>
   <aside class="preco"><h3>Convite pronto para enviar</h3><div class="v" id="preco"></div>
-    <ul><li>Um link só, para quantos convidados quiser</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Confirmações chegam no seu WhatsApp</li><li>Se quiser, dê um prêmio a quem fizer mais pontos</li></ul>
+    <p style="font-weight:800">Um pagamento por festa. Você recebe um link e manda o mesmo para todos, sejam 10 ou 100 convidados.</p>
+    <ul><li>Mande no grupo da família, da escola ou um por um</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Cada convidado confirma no seu WhatsApp, com o nome e quantas pessoas vão</li><li>Se quiser, dê um prêmio a quem fizer mais pontos</li></ul>
     
     <button id="comprar" hidden>Comprar convite</button><p id="cerro" class="nota" role="alert" style="font-weight:800"></p><ol class="nota" id="passos2" hidden><li>Pague com Pix ou cartão na página segura da InfinitePay. Quem recebe aparece como $segurtechrs.</li><li>Depois de pagar, volte para esta página.</li><li>O link do convite aparece na hora.</li></ol><p class="nota" id="pnota"></p><a class="nota" id="jaera" style="display:block;color:var(--ink);font-weight:800;padding:8px 0" target="_blank" rel="noopener" hidden>Paguei e não recebi o convite</a></aside>
 </div></section>
 <section class="faq"><div class="wrap"><h2>Antes de pedir</h2><div class="g">
+  <div><h3>Preciso comprar um por convidado?</h3><p>Não. Você paga uma vez por festa e envia o mesmo link para quantas pessoas quiser. O link não tem limite de uso nem prazo para vencer.</p></div>
   <div><h3>Dá para corrigir depois?</h3><p>Sim, sem pagar de novo. Dá para corrigir até 5 vezes, e o link novo sai na hora.</p></div>
   <div><h3>E quem não joga?</h3><p>O botão “Ver o convite” aparece desde o começo. No jogo ninguém perde: batidas só tiram a sequência de pontos.</p></div>
   <div><h3>Onde ficam os dados?</h3><p>No seu navegador e dentro do link do convite. Nosso servidor não guarda os dados da festa. Quem tem o link vê tudo, então envie só para os convidados.</p></div>

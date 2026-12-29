@@ -37,7 +37,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   $('loja').hidden=true;$('entrega').hidden=false;
   const id=busca.get('order_nsu')||busca.get('pedido');
   const mostra=p=>{const l=base()+'#v='+p.v;history.replaceState(null,'','?pedido='+encodeURIComponent(id));
-    st(`O convite de ${p.d.nome} está pronto!`,'Envie este link para os convidados. Ele também fica guardado neste navegador.');
+    st(`O convite de ${p.d.nome} está pronto!`,'Este link é o mesmo para todos os convidados. Mande no grupo ou um por um, para quantas pessoas quiser. As confirmações chegam no seu WhatsApp. O link também fica guardado neste navegador.');
     $('elink').value=l;$('eok').hidden=false;$('eajuda').href=ajuda(id,p.d);
     $('ezap').href='https://wa.me/?text='+encodeURIComponent(`Você foi convidado para o aniversário de ${p.d.nome}! Jogue para abrir o convite: ${l}`);$('eabre').href=l;
     $('ecopia').onclick=async()=>{try{await navigator.clipboard.writeText(l);$('ecopia').textContent='Copiado'}catch{$('elink').select()}};
