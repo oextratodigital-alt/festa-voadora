@@ -77,8 +77,11 @@ export class Loja extends DurableObject {
     if (p.resumo == novo) return { situacao: 'pago', convite: await this.assina(id, c) };
     if (!ant || ant.ref != ref) return { situacao: 'dados' };
     if (p.correcoes >= CORRECOES) return { situacao: 'correcoes' };
-    const dist = distancia(decodifica(ant.c).nome, decodifica(c).nome);
-    if (dist > 2 || (dist && p.nome_mudou)) return { situacao: 'nome' };
+    // depois da festa não há o que corrigir: evita reaproveitar a compra em outra festa
+    const antes = decodifica(ant.c), depois = decodifica(c);
+    if (antes.data < new Date(Date.now() - 864e5).toISOString().slice(0, 10)) return { situacao: 'passou' };
+    const dist = distancia(antes.nome, depois.nome), max = Math.min(antes.nome.trim().length, depois.nome.trim().length) < 5 ? 1 : 2;
+    if (dist > max || (dist && p.nome_mudou)) return { situacao: 'nome' };
     this.sql.exec('UPDATE pedidos SET resumo=?, correcoes=correcoes+1, nome_mudou=MAX(nome_mudou,?) WHERE id=?', novo, dist ? 1 : 0, id);
     return { situacao: 'pago', convite: await this.assina(id, c) };
   }
