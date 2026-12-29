@@ -78,7 +78,7 @@ form{display:grid;gap:15px;margin-top:22px}
 .faq{background:var(--pale)}
 .faq .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:22px}
 footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
-#painel{min-height:100vh;background:#fff}#painel .wrap{max-width:680px}#painel label,#painel button{margin-top:18px}
+#entrega{min-height:100vh}#entrega .wrap{max-width:560px}.caixa{background:#fff;border-radius:26px;padding:28px 24px}.caixa button,.caixa .btn{width:100%;margin-top:14px}.sec{border:2px solid #9fc4d8}#painel{min-height:100vh;background:#fff}#painel .wrap{max-width:680px}#painel label,#painel button{margin-top:18px}
 @media(max-width:820px){.hero{padding-top:22px}.hero .wrap{gap:30px}.brand{margin-bottom:20px}.hero .wrap,.monte .wrap{grid-template-columns:minmax(0,1fr)}.phone{max-width:320px}.tg{grid-template-columns:repeat(2,minmax(0,1fr))}.faq .g{grid-template-columns:minmax(0,1fr);gap:20px}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}html{scroll-behavior:auto}}
 </style>
@@ -107,15 +107,20 @@ footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
   <aside class="preco"><h3>Convite pronto para enviar</h3><div class="v" id="preco"></div>
     <ul><li>Um link só, para quantos convidados quiser</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Confirmações chegam no seu WhatsApp</li></ul>
     <a class="btn" id="pedir" target="_blank" rel="noopener" hidden>Pedir pelo WhatsApp</a>
-    <ol class="nota" id="passos"><li>Você envia o pedido pelo WhatsApp.</li><li>Recebe o código Pix na conversa e paga.</li><li>Recebe o link do convite para encaminhar.</li></ol><p class="nota" id="pnota"></p></aside>
+    <button id="comprar" hidden>Comprar convite</button><p id="cerro" class="nota" role="alert" style="font-weight:800"></p><ol class="nota" id="passos2" hidden><li>Pague com Pix ou cartão na página segura da InfinitePay.</li><li>Depois de pagar, volte para esta página.</li><li>O link do convite aparece na hora.</li></ol><ol class="nota" id="passos"><li>Você envia o pedido pelo WhatsApp.</li><li>Recebe o código Pix na conversa e paga.</li><li>Recebe o link do convite para encaminhar.</li></ol><p class="nota" id="pnota"></p><a class="nota" id="jaera" style="display:block;color:var(--ink);font-weight:800;padding:8px 0" target="_blank" rel="noopener" hidden>Paguei e não recebi o convite</a></aside>
 </div></section>
 <section class="faq"><div class="wrap"><h2>Antes de pedir</h2><div class="g">
-  <div><h3>Dá para corrigir depois?</h3><p>Sim. Mande a correção e você recebe um link novo com os dados certos.</p></div>
+  <div><h3>Dá para corrigir depois?</h3><p>Sim, sem pagar de novo. A correção gera um link novo com os dados certos.</p></div>
   <div><h3>E quem não joga?</h3><p>O botão “Ver o convite” aparece desde o começo. No jogo ninguém perde: batidas só tiram a sequência de pontos.</p></div>
   <div><h3>Onde ficam os dados?</h3><p>Dentro do próprio link do convite. Quem tem o link vê os dados da festa, então envie só para os convidados.</p></div>
 </div></div></section>
 <footer><div class="wrap">Festa Voadora. Os dados que aparecem no exemplo são fictícios.</div></footer>
 </main>
+<main id="entrega" hidden><section><div class="wrap"><div class="brand">Festa Voadora</div><div class="caixa" aria-live="polite">
+  <h2 id="et"></h2><p id="ep" style="margin:14px 0 0"></p>
+  <div id="eok" hidden><label style="margin-top:18px">Link do convite<input id="elink" readonly></label><button id="ecopia">Copiar link</button><a class="btn" id="ezap" target="_blank" rel="noopener">Enviar pelo WhatsApp</a><a class="btn sec" id="eabre" target="_blank" rel="noopener">Ver o convite</a><button class="sec" id="ecorr">Corrigir dados</button></div>
+  <button id="edenovo" hidden>Conferir de novo</button><a id="eajuda" target="_blank" rel="noopener" style="display:block;color:var(--ink);font-weight:800;padding:14px 0 0;text-align:center">Pedir ajuda pelo WhatsApp</a>
+</div></div></section></main>
 <main id="painel" hidden><section><div class="wrap">
   <h2>Painel de pedidos</h2><p style="margin-top:12px">Cole a mensagem de pedido que chegou no WhatsApp. O painel prepara a cobrança e o convite.</p>
   <details id="pixbox"><summary>Seus dados do Pix</summary><p style="margin-top:10px">Ficam salvos só neste aparelho e não aparecem no site.</p>
