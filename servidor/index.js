@@ -89,7 +89,9 @@ export class Loja extends DurableObject {
 
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), cors = { 'Access-Control-Allow-Origin': new URL(env.SITE).origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' };
+    // SITE pode ter mais de um endereço, separados por espaço; quem compra volta para o endereço de onde saiu
+    const sites = env.SITE.split(' '), site = sites.find(s => new URL(s).origin == req.headers.get('Origin')) || sites[0];
+    const u = new URL(req.url), cors = { 'Vary': 'Origin', 'Access-Control-Allow-Origin': new URL(site).origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' };
     const diz = (d, status = 200) => Response.json(d, { status, headers: cors });
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const loja = env.LOJA.get(env.LOJA.idFromName('loja')), ip = req.headers.get('CF-Connecting-IP') || '';
@@ -108,7 +110,7 @@ export default {
         if (!env.TAG) return diz({ erro: 'vendas fechadas' }, 503);
         const id = await loja.criar(b.c, ip); if (!id) return diz({ erro: 'muitas tentativas' }, 429);
         const r = await fetch(env.PAGADOR + 'links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
-          body: JSON.stringify({ handle: env.TAG, order_nsu: id, redirect_url: env.SITE, webhook_url: u.origin + '/api/aviso', items: [{ quantity: 1, price: +env.CENTAVOS, description: 'Convite-jogo de aniversário' }] }) });
+          body: JSON.stringify({ handle: env.TAG, order_nsu: id, redirect_url: site, webhook_url: u.origin + '/api/aviso', items: [{ quantity: 1, price: +env.CENTAVOS, description: 'Convite-jogo de aniversário' }] }) });
         const d = await r.json(), url = d.url;
         if (!r.ok || !/^https:\/\//.test(url)) { console.log('links', r.status, JSON.stringify(d).slice(0, 300)); return diz({ erro: 'pagamento indisponível' }, 502); }
         return diz({ id, url });

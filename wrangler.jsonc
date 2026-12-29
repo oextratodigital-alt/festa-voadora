@@ -10,7 +10,8 @@
     // Nada aqui é secreto. TAG é a InfiniteTag, sem o $.
     "TAG": "segurtechrs",
     "CENTAVOS": "990",
-    "SITE": "https://oextratodigital-alt.github.io/festa-voadora/",
+    // O primeiro é o principal. O antigo fica para quem começou a compra por ele.
+    "SITE": "https://festavoadora.pages.dev/ https://oextratodigital-alt.github.io/festa-voadora/",
     "PAGADOR": "https://api.checkout.infinitepay.io/"
   }
 }

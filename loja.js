@@ -4,6 +4,7 @@ const WHATS='5551986114344';          // número que recebe os pedidos, com DDI 
 const CENTAVOS=990;         // preço do convite, em centavos
 const SERVIDOR='https://festa-voadora.oextratodigital.workers.dev/';         // endereço do servidor que libera os convites, terminado em /
 const CHAVE={x:'5QZZKdJYSmhHGV49NfZH-j3EFoog_4nyyZAy7xxAqcg',y:'BekfPlfR4GOTPeI90vGT05LHsxIi5cWVFZw8cD95x9g'};          // chave pública do servidor: {x,y}. Serve só para conferir, não é secreta
+const ENDERECO='https://festavoadora.pages.dev/'; // endereço principal do site
 // ===========================
 const PRECO='R$ '+(CENTAVOS/100).toFixed(2).replace('.',',');
 const $=i=>document.getElementById(i),CAMPOS=['nome','idade','data','hora','local','end','fone','msg','premio'];
@@ -21,23 +22,27 @@ const abre=async v=>{try{const[c,ref,s,x]=v.split('.');if(!s||x!==undefined||!CH
   const k=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',...CHAVE},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,b(s),new TextEncoder().encode(c+'.'+ref))?dec(c):null}catch{return null}};
 const NAO={passou:'Esta festa já aconteceu, então o convite não pode mais ser alterado. Para outra festa, é preciso comprar outro convite.',dados:'Os dados deste navegador não são os da compra. Peça ajuda pelo WhatsApp.',correcoes:'Este convite já foi corrigido 5 vezes. Peça ajuda pelo WhatsApp.',nome:'A correção vale para acertar o nome da mesma criança. Para outra criança, é preciso comprar outro convite.',limite:'Muitas tentativas seguidas. Tente de novo daqui a uma hora.',inexistente:'Não encontramos esta compra. Peça ajuda pelo WhatsApp.'};
-const base=()=>location.origin+location.pathname;
+const base=()=>location.origin+location.pathname,antigo=location.hostname.endsWith('github.io'),site=()=>antigo?ENDERECO:base();
+// o nome no link é só enfeite: quem vale é a parte assinada
+const linkDe=(nome,v)=>{const n=nome.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');return site()+'#'+(n?`festa-de-${n}&`:'')+'v='+v};
 const ajuda=(id,d,extra='')=>`https://wa.me/${WHATS}?text=`+encodeURIComponent(`Oi! Preciso de ajuda com o convite. ${extra}${id?`Compra ${id}. `:''}${d?'\n\nPedido: '+cod(d):''}`);
 const busca=new URLSearchParams(location.search);
-const hash=location.hash.slice(1),ehConv=h=>/^[vc]=/.test(h);
+const hash=location.hash.slice(1),ehConv=h=>/(^|&)[vc]=/.test(h);
+// endereço antigo leva ao novo, menos para quem tem compra guardada neste navegador
+if(antigo&&!busca.has('order_nsu')&&!busca.has('pedido')&&!Object.keys(lerPed()).length)location.replace(ENDERECO+location.search+location.hash);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ehConv(hash)||hash=='painel'||h=='painel'||ehConv(h))location.reload()});
 const st=(t,p)=>{$('et').textContent=t;$('ep').textContent=p};
 if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela cheia
   $('loja').hidden=true;
-  abre(hash.slice(2)).then(o=>{
+  abre(hash.replace(/^(.*&)?[vc]=/,'')).then(o=>{
     if(!o){$('entrega').hidden=false;$('eajuda').hidden=true;return st('Este convite não abriu','O link pode ter sido cortado. Peça o link completo para quem convidou você.')}
     document.title=`Convite de ${o.nome}`;document.body.replaceChildren();document.body.className='full';
     const p=document.createElement('div');p.className='phone';document.body.append(p);criarJogo(p,o);
-    const a=document.createElement('a');a.className='lk quero';a.href=base();a.target='_blank';a.rel='noopener';a.textContent='Quero um convite assim';p.querySelector('.card').append(a)});
+    const a=document.createElement('a');a.className='lk quero';a.href=site();a.target='_blank';a.rel='noopener';a.textContent='Quero um convite assim';p.querySelector('.card').append(a)});
 }else if(SERVIDOR&&(busca.has('order_nsu')||busca.has('pedido'))){ // volta do pagamento
   $('loja').hidden=true;$('entrega').hidden=false;
   const id=busca.get('order_nsu')||busca.get('pedido');
-  const mostra=p=>{const l=base()+'#v='+p.v;history.replaceState(null,'','?pedido='+encodeURIComponent(id));
+  const mostra=p=>{const l=linkDe(p.d.nome,p.v);history.replaceState(null,'','?pedido='+encodeURIComponent(id));
     st(`O convite de ${p.d.nome} está pronto!`,'Este link é o mesmo para todos os convidados. Mande no grupo ou um por um, para quantas pessoas quiser. As confirmações chegam no seu WhatsApp. O link também fica guardado neste navegador.');
     $('elink').value=l;$('eok').hidden=false;$('eajuda').href=ajuda(id,p.d);
     $('ezap').href='https://wa.me/?text='+encodeURIComponent(`Você foi convidado para o aniversário de ${p.d.nome}! Jogue para abrir o convite: ${l}`);$('eabre').href=l;
@@ -63,7 +68,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
     try{const r=await chama('convite',{id,c:m[1]});
       if(!r.convite){$('perro').textContent=r.situacao=='aguardando'?'Esta compra ainda não consta como paga. Não envie o convite. Confira a venda no app da InfinitePay.':(NAO[r.situacao]||'Não deu para liberar.');return}
       $('perro').textContent='';$('res').hidden=false;$('resumo').textContent=`Pagamento confirmado. ${o.nome}, ${o.idade} anos, ${o.data.split('-').reverse().join('/')} às ${o.hora}.`;
-      $('resp').value=`Pagamento confirmado, obrigado! Aqui está o convite de ${o.nome}:\n\n${base()}#v=${r.convite}\n\nÉ só encaminhar esse link para os convidados.`
+      $('resp').value=`Pagamento confirmado, obrigado! Aqui está o convite de ${o.nome}:\n\n${linkDe(o.nome,r.convite)}\n\nÉ só encaminhar esse link para os convidados.`
     }catch{$('perro').textContent='O servidor não respondeu. Tente de novo em um minuto.'}};
   $('copiar').onclick=async()=>{try{await navigator.clipboard.writeText($('resp').value);$('copiar').textContent='Copiado'}catch{$('resp').select()}};
 }else{
