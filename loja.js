@@ -20,7 +20,7 @@ const chama=async(rota,corpo)=>{const r=await fetch(SERVIDOR+'api/'+rota,{method
 const abre=async v=>{try{const[c,ref,s,x]=v.split('.');if(!s||x!==undefined||!CHAVE)return null;const b=q=>Uint8Array.from(atob(q.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const k=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',...CHAVE},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,b(s),new TextEncoder().encode(c+'.'+ref))?dec(c):null}catch{return null}};
-const NAO={dados:'Os dados deste navegador não são os da compra. Peça ajuda pelo WhatsApp.',correcoes:'Este convite já foi corrigido 5 vezes. Peça ajuda pelo WhatsApp.',nome:'A correção vale para acertar o nome da mesma criança. Para outra criança, é preciso comprar outro convite.',limite:'Muitas tentativas seguidas. Tente de novo daqui a uma hora.',inexistente:'Não encontramos esta compra. Peça ajuda pelo WhatsApp.'};
+const NAO={passou:'Esta festa já aconteceu, então o convite não pode mais ser alterado. Para outra festa, é preciso comprar outro convite.',dados:'Os dados deste navegador não são os da compra. Peça ajuda pelo WhatsApp.',correcoes:'Este convite já foi corrigido 5 vezes. Peça ajuda pelo WhatsApp.',nome:'A correção vale para acertar o nome da mesma criança. Para outra criança, é preciso comprar outro convite.',limite:'Muitas tentativas seguidas. Tente de novo daqui a uma hora.',inexistente:'Não encontramos esta compra. Peça ajuda pelo WhatsApp.'};
 const base=()=>location.origin+location.pathname;
 const ajuda=(id,d,extra='')=>`https://wa.me/${WHATS}?text=`+encodeURIComponent(`Oi! Preciso de ajuda com o convite. ${extra}${id?`Compra ${id}. `:''}${d?'\n\nPedido: '+cod(d):''}`);
 const busca=new URLSearchParams(location.search);
@@ -32,7 +32,8 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   abre(hash.slice(2)).then(o=>{
     if(!o){$('entrega').hidden=false;$('eajuda').hidden=true;return st('Este convite não abriu','O link pode ter sido cortado. Peça o link completo para quem convidou você.')}
     document.title=`Convite de ${o.nome}`;document.body.replaceChildren();document.body.className='full';
-    const p=document.createElement('div');p.className='phone';document.body.append(p);criarJogo(p,o)});
+    const p=document.createElement('div');p.className='phone';document.body.append(p);criarJogo(p,o);
+    const a=document.createElement('a');a.className='lk quero';a.href=base();a.target='_blank';a.rel='noopener';a.textContent='Quero um convite assim';p.querySelector('.card').append(a)});
 }else if(SERVIDOR&&(busca.has('order_nsu')||busca.has('pedido'))){ // volta do pagamento
   $('loja').hidden=true;$('entrega').hidden=false;
   const id=busca.get('order_nsu')||busca.get('pedido');
