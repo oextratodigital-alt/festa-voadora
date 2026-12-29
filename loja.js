@@ -1,7 +1,7 @@
 {
 // ===== Ajustes da loja =====
 const WHATS='5551986114344';          // número que recebe os pedidos, com DDI e DDD, só dígitos
-const PRECO='R$ 19,90';
+const PRECO='R$ 9,90';
 // ===========================
 const $=i=>document.getElementById(i),CAMPOS=['nome','idade','data','hora','local','end','fone','msg'];
 const MAX={nome:20,idade:2,data:10,hora:5,local:60,end:120,fone:20,msg:160};
