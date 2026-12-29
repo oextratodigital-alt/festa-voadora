@@ -106,7 +106,7 @@ export default {
         const id = await loja.criar(b.c, ip); if (!id) return diz({ erro: 'muitas tentativas' }, 429);
         const r = await fetch(env.PAGADOR + 'links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
           body: JSON.stringify({ handle: env.TAG, order_nsu: id, redirect_url: env.SITE, webhook_url: u.origin + '/api/aviso', items: [{ quantity: 1, price: +env.CENTAVOS, description: 'Convite-jogo de aniversário' }] }) });
-        const d = await r.json(), url = d.url || d.link || d.checkout_url;
+        const d = await r.json(), url = d.url;
         if (!r.ok || !/^https:\/\//.test(url)) { console.log('links', r.status, JSON.stringify(d).slice(0, 300)); return diz({ erro: 'pagamento indisponível' }, 502); }
         return diz({ id, url });
       }

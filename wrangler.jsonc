@@ -7,7 +7,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Loja"] }],
   "vars": {
     // Nada aqui é secreto. TAG é a InfiniteTag, sem o $.
-    "TAG": "",
+    "TAG": "segurtechrs",
     "CENTAVOS": "990",
     "SITE": "https://oextratodigital-alt.github.io/festa-voadora/",
     "PAGADOR": "https://api.checkout.infinitepay.io/"
