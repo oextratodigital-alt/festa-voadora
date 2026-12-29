@@ -2,8 +2,8 @@
 // ===== Ajustes da loja =====
 const WHATS='5551986114344';          // número que recebe os pedidos, com DDI e DDD, só dígitos
 const CENTAVOS=990;         // preço do convite, em centavos
-const SERVIDOR='';         // endereço do servidor que libera os convites, terminado em /
-const CHAVE=null;          // chave pública do servidor: {x,y}. Serve só para conferir, não é secreta
+const SERVIDOR='https://festa-voadora.oextratodigital.workers.dev/';         // endereço do servidor que libera os convites, terminado em /
+const CHAVE={x:'5QZZKdJYSmhHGV49NfZH-j3EFoog_4nyyZAy7xxAqcg',y:'BekfPlfR4GOTPeI90vGT05LHsxIi5cWVFZw8cD95x9g'};          // chave pública do servidor: {x,y}. Serve só para conferir, não é secreta
 // ===========================
 const PRECO='R$ '+(CENTAVOS/100).toFixed(2).replace('.',',');
 const $=i=>document.getElementById(i),CAMPOS=['nome','idade','data','hora','local','end','fone','msg','premio'];
