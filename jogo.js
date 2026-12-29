@@ -80,8 +80,8 @@ function criarJogo(raiz,dados0){
   const el=document.createElement('div');el.className='game';
   el.innerHTML=`<canvas tabindex="0" aria-label="Jogo: arraste o dedo ou use as setas para os lados e junte as letras do nome"></canvas>
   <button class="ic som" type="button" aria-label="Desligar o som"></button>
-  <div class="ov inicio"><div><small class="i1"></small><div class="lil i2"></div></div><div><small style="margin-bottom:12px">Arraste para voar e junte as letras do nome</small><button class="jogar" type="button">Jogar</button><br><button class="pular" type="button">Ver o convite</button></div></div>
-  <div class="ov conv" hidden><div class="card"><div class="top"><div class="lil c1"></div><div class="pts"></div></div><div class="q c2"></div><p class="l c3"></p><p class="l c4"></p>
+  <div class="ov inicio"><div><small class="i1"></small><div class="lil i2"></div><small class="i3"></small></div><div><small style="margin-bottom:12px">Arraste para voar e junte as letras do nome</small><button class="jogar" type="button">Jogar</button><br><button class="pular" type="button">Ver o convite</button></div></div>
+  <div class="ov conv" hidden><div class="card"><div class="top"><div class="lil c1"></div><div class="pts"></div></div><div class="q c2"></div><p class="l c3"></p><p class="l c4"></p><p class="premio c5"></p>
   <a class="lk mapa" target="_blank" rel="noopener">Ver no mapa</a><a class="lk agenda" target="_blank" rel="noopener">Pôr na agenda</a>
   <label>Seu nome<input class="rn" maxlength="40" autocomplete="off"></label><label style="margin-top:10px">Quantas pessoas vão<input class="rq" type="number" inputmode="numeric" min="1" max="999" value="1"></label>
   <a class="btn sim" target="_blank" rel="noopener">Confirmar no WhatsApp</a><button class="sec denovo" type="button">Jogar</button></div></div>`;
@@ -103,6 +103,7 @@ function criarJogo(raiz,dados0){
       const f=x=>x.getFullYear()+[x.getMonth()+1,x.getDate()].map(n=>String(n).padStart(2,'0')).join('')+'T'+[x.getHours(),x.getMinutes()].map(n=>String(n).padStart(2,'0')).join('')+'00';
       $('.agenda').href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Aniversário de '+nome)+'&dates='+f(dt)+'/'+f(new Date(+dt+4*36e5))+'&location='+encodeURIComponent(D.end||D.local||'')}
     $('.agenda').hidden=!m;$('.c2').textContent=q;$('.c3').textContent=[D.local,D.end].filter(Boolean).join(', ');$('.c4').textContent=D.msg||'';
+    $('.i3').hidden=$('.c5').hidden=!D.premio;$('.i3').textContent=`Quem fizer mais pontos ganha: ${D.premio}`;$('.c5').textContent=`Quem fizer mais pontos ganha: ${D.premio}. Jogue e confirme a presença para seus pontos valerem.`;
     $('.mapa').hidden=!D.end;$('.mapa').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([D.local,D.end].filter(Boolean).join(', '));
     letras=letrasDe(D.nome);if(!letras.length)letras=[...'FESTA'];sim()}
   function sim(){let f=String(D.fone||'').replace(/\D/g,'');if(f.length==10||f.length==11)f='55'+f;const ok=f.length>=12,n=$('.rn').value.trim(),q=Math.max(1,Math.min(999,Math.round(+$('.rq').value)||1));

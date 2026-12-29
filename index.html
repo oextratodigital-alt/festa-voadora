@@ -56,10 +56,13 @@ body.full{overflow:hidden}
 .card a.lk{color:#0b63a8;font-weight:800;display:inline-block;padding:10px 8px}
 .card label{text-align:left}
 .card .btn,.card button{width:100%;margin-top:10px}
+.premio{background:var(--pale);border-radius:14px;padding:12px 14px;font-weight:700;overflow-wrap:anywhere}
+.inicio .i3{margin-top:10px;padding:8px 14px;border-radius:14px;background:#1d2350b0;text-shadow:none;overflow-wrap:anywhere}
 .pts{font-weight:800;margin-top:4px}
 label{display:block;font-weight:800;font-size:15px}
 input,select,textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border:2px solid #9fc4d8;border-radius:12px;background:#fff;font-size:16px;font-weight:500}
 textarea{min-height:84px;resize:vertical}
+.marca{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.marca input{width:24px;min-height:24px;margin:0;flex:none;accent-color:var(--pink)}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 section{padding:60px 0}
 .temas{background:var(--sun)}
@@ -103,10 +106,12 @@ footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
     <label>Endereço<input id="end" maxlength="120" autocomplete="off"></label>
     <label>WhatsApp que recebe as confirmações, com DDD<input id="fone" type="tel" maxlength="20" autocomplete="off"></label>
     <label>Recado para os convidados<textarea id="msg" maxlength="160"></textarea></label>
+    <label class="marca"><input id="tempremio" type="checkbox">Quero premiar quem fizer mais pontos (opcional)</label>
+    <div id="cpremio" hidden><label>Qual é o prêmio<input id="premio" maxlength="60" autocomplete="off" placeholder="uma caixa de bombons"></label><p class="nota" style="margin-top:8px">Os pontos chegam no seu WhatsApp junto com a confirmação. Você entrega o prêmio e decide quem ganhou, inclusive em caso de empate.</p></div>
     <div class="acts"><button type="submit">Testar com estes dados</button></div>
   </form></div>
   <aside class="preco"><h3>Convite pronto para enviar</h3><div class="v" id="preco"></div>
-    <ul><li>Um link só, para quantos convidados quiser</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Confirmações chegam no seu WhatsApp</li></ul>
+    <ul><li>Um link só, para quantos convidados quiser</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Confirmações chegam no seu WhatsApp</li><li>Se quiser, dê um prêmio a quem fizer mais pontos</li></ul>
     
     <button id="comprar" hidden>Comprar convite</button><p id="cerro" class="nota" role="alert" style="font-weight:800"></p><ol class="nota" id="passos2" hidden><li>Pague com Pix ou cartão na página segura da InfinitePay. Quem recebe aparece como $segurtechrs.</li><li>Depois de pagar, volte para esta página.</li><li>O link do convite aparece na hora.</li></ol><p class="nota" id="pnota"></p><a class="nota" id="jaera" style="display:block;color:var(--ink);font-weight:800;padding:8px 0" target="_blank" rel="noopener" hidden>Paguei e não recebi o convite</a></aside>
 </div></section>

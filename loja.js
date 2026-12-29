@@ -6,8 +6,8 @@ const SERVIDOR='';         // endereço do servidor que libera os convites, term
 const CHAVE=null;          // chave pública do servidor: {x,y}. Serve só para conferir, não é secreta
 // ===========================
 const PRECO='R$ '+(CENTAVOS/100).toFixed(2).replace('.',',');
-const $=i=>document.getElementById(i),CAMPOS=['nome','idade','data','hora','local','end','fone','msg'];
-const MAX={nome:20,idade:2,data:10,hora:5,local:60,end:120,fone:20,msg:160};
+const $=i=>document.getElementById(i),CAMPOS=['nome','idade','data','hora','local','end','fone','msg','premio'];
+const MAX={nome:20,idade:2,data:10,hora:5,local:60,end:120,fone:20,msg:160,premio:60};
 const cod=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([o.tema,...CAMPOS.map(k=>o[k])])))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec=s=>{try{const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
   const o={tema:Object.hasOwn(TEMAS,a[0])?a[0]:'ceu'};CAMPOS.forEach((k,i)=>o[k]=String(a[i+1]??'').slice(0,MAX[k]));return o}catch{return null}};
@@ -67,9 +67,9 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   $('copiar').onclick=async()=>{try{await navigator.clipboard.writeText($('resp').value);$('copiar').textContent='Copiado'}catch{$('resp').select()}};
 }else{
   const s=new Date();s.setDate(s.getDate()+21+(6-s.getDay()));
-  let D={tema:'ceu',nome:'Lucas',idade:'6',data:[s.getFullYear(),s.getMonth()+1,s.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),hora:'16:00',local:'Salão Arco-Íris',end:'Rua das Flores, 100',fone:'',msg:'Venha brincar com a gente! Vai ter bolo, pula-pula e muito brigadeiro.'};
+  let D={tema:'ceu',nome:'Lucas',idade:'6',data:[s.getFullYear(),s.getMonth()+1,s.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),hora:'16:00',local:'Salão Arco-Íris',end:'Rua das Flores, 100',fone:'',msg:'Venha brincar com a gente! Vai ter bolo, pula-pula e muito brigadeiro.',premio:''};
   try{const g=JSON.parse(localStorage.getItem('fv-rascunho'));if(g&&Object.hasOwn(TEMAS,g.tema))D={...D,...g}}catch{}
-  CAMPOS.forEach(k=>$(k).value=D[k]);
+  CAMPOS.forEach(k=>$(k).value=D[k]);$('tempremio').checked=!!D.premio;
   const jogo=criarJogo($('phone'),D);
   const sair=document.createElement('button');sair.className='ic sair';sair.ariaLabel='Voltar à página';sair.hidden=true;sair.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';jogo.el.append(sair);
   const cheio=v=>{document.body.classList.toggle('full',v);sair.hidden=!v;if(!v)jogo.inicio()};sair.onclick=()=>cheio(false);addEventListener('keydown',e=>{if(e.key=='Escape')cheio(false)});
@@ -79,7 +79,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   const ultimo=Object.entries(lerPed()).sort((a,b)=>b[1].q-a[1].q)[0]||null;
   if(SERVIDOR&&ultimo){const[id,p]=ultimo,f=$('volta'),pinta=()=>{f.hidden=false;f.textContent=p.v?`Ver o convite de ${p.d.nome}`:`O convite de ${p.d.nome} foi pago? Toque para receber`};f.href=base()+'?pedido='+encodeURIComponent(id);pinta();
     if(!p.v)chama('convite',{id,c:cod(p.d),tx:p.tx,slug:p.slug}).then(r=>{if(r.convite){p.v=r.convite;gravaPed(id,p);pinta()}}).catch(()=>{})}
-  function muda(){CAMPOS.forEach(k=>D[k]=$(k).value.trim().slice(0,MAX[k]));jogo.mudar({...D});try{localStorage.setItem('fv-rascunho',JSON.stringify(D))}catch{}
+  function muda(){CAMPOS.forEach(k=>D[k]=$(k).value.trim().slice(0,MAX[k]));$('cpremio').hidden=!$('tempremio').checked;if(!$('tempremio').checked)D.premio='';jogo.mudar({...D});try{localStorage.setItem('fv-rascunho',JSON.stringify(D))}catch{}
     document.querySelectorAll('#tg button').forEach(b=>b.ariaPressed=String(b.dataset.t==D.tema));
     $('comprar').hidden=!SERVIDOR;$('passos2').hidden=$('jaera').hidden=!SERVIDOR;$('pnota').textContent=SERVIDOR?'':'As vendas ainda não estão abertas. Teste à vontade.';$('jaera').href=ultimo?ajuda(ultimo[0],ultimo[1].d,'Já paguei e não recebi. '):ajuda('',D,'Já paguei e não recebi. ')}
   let corrige=null;try{corrige=sessionStorage.getItem('fv-corrige')}catch{}if(!umPed(corrige)?.v)corrige=null;
@@ -87,7 +87,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   const erro=t=>{$('cerro').textContent=t};
   $('comprar').onclick=async()=>{
     muda();const hoje=new Date(),h=[hoje.getFullYear(),hoje.getMonth()+1,hoje.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-    const falta=!D.nome?['nome','Escreva o nome da criança.']:!D.data?['data','Escolha a data da festa.']:D.data<h?['data','A data da festa já passou.']:!D.hora?['hora','Escolha o horário.']:!(D.local||D.end)?['local','Escreva onde vai ser a festa.']:!/^\d{10,13}$/.test(D.fone.replace(/\D/g,''))?['fone','Escreva seu WhatsApp com DDD, para receber as confirmações.']:null;
+    const falta=!D.nome?['nome','Escreva o nome da criança.']:!D.data?['data','Escolha a data da festa.']:D.data<h?['data','A data da festa já passou.']:!D.hora?['hora','Escolha o horário.']:!(D.local||D.end)?['local','Escreva onde vai ser a festa.']:!/^\d{10,13}$/.test(D.fone.replace(/\D/g,''))?['fone','Escreva seu WhatsApp com DDD, para receber as confirmações.']:$('tempremio').checked&&!D.premio?['premio','Escreva o prêmio ou desmarque essa opção.']:null;
     if(falta){erro(falta[1]);$(falta[0]).focus();return}erro('');
     const b=$('comprar'),nome=b.textContent;b.disabled=true;b.textContent=corrige?'Salvando':'Abrindo o pagamento';
     try{
