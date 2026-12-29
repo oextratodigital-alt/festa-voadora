@@ -83,7 +83,7 @@ function criarJogo(raiz,dados0){
   <div class="ov inicio"><div><small class="i1"></small><div class="lil i2"></div></div><div><small style="margin-bottom:12px">Arraste para voar e junte as letras do nome</small><button class="jogar" type="button">Jogar</button><br><button class="pular" type="button">Ver o convite</button></div></div>
   <div class="ov conv" hidden><div class="card"><div class="top"><div class="lil c1"></div><div class="pts"></div></div><div class="q c2"></div><p class="l c3"></p><p class="l c4"></p>
   <a class="lk mapa" target="_blank" rel="noopener">Ver no mapa</a><a class="lk agenda" target="_blank" rel="noopener">Pôr na agenda</a>
-  <label>Seu nome<input class="rn" maxlength="40" autocomplete="off"></label><label style="margin-top:10px">Quantas pessoas vão<select class="rq">${[1,2,3,4,5,6,7,8].map(n=>`<option>${n}</option>`).join('')}</select></label>
+  <label>Seu nome<input class="rn" maxlength="40" autocomplete="off"></label><label style="margin-top:10px">Quantas pessoas vão<input class="rq" type="number" inputmode="numeric" min="1" max="999" value="1"></label>
   <a class="btn sim" target="_blank" rel="noopener">Confirmar no WhatsApp</a><button class="sec denovo" type="button">Jogar</button></div></div>`;
   raiz.replaceChildren(el);
   const $=q=>el.querySelector(q),cv=$('canvas'),c=cv.getContext('2d');
@@ -105,9 +105,9 @@ function criarJogo(raiz,dados0){
     $('.agenda').hidden=!m;$('.c2').textContent=q;$('.c3').textContent=[D.local,D.end].filter(Boolean).join(', ');$('.c4').textContent=D.msg||'';
     $('.mapa').hidden=!D.end;$('.mapa').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([D.local,D.end].filter(Boolean).join(', '));
     letras=letrasDe(D.nome);if(!letras.length)letras=[...'FESTA'];sim()}
-  function sim(){let f=String(D.fone||'').replace(/\D/g,'');if(f.length==10||f.length==11)f='55'+f;const ok=f.length>=12,n=$('.rn').value.trim(),q=+$('.rq').value;
+  function sim(){let f=String(D.fone||'').replace(/\D/g,'');if(f.length==10||f.length==11)f='55'+f;const ok=f.length>=12,n=$('.rn').value.trim(),q=Math.max(1,Math.min(999,Math.round(+$('.rq').value)||1));
     $('.sim').hidden=!ok;$('.sim').href=`https://wa.me/${f}?text=`+encodeURIComponent(`Oi! ${n?'Aqui é '+n+'. ':''}Confirmo presença na festa de ${D.nome||'aniversário'}: ${q} ${q==1?'pessoa':'pessoas'}.${vit?` Fiz ${pts} pontos no jogo do convite!`:''}`)}
-  $('.rn').oninput=$('.rq').onchange=sim;
+  $('.rn').oninput=$('.rq').oninput=sim;
   function comecar(){ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume?.();est='jogo';pegas=letras.map(()=>0);obj=[];part=[];pop=[];pts=seq=inv=tj=d=vit=fileira=0;prox=100;ultLetra=0;px=alvo=W/2;$('.inicio').hidden=$('.conv').hidden=true;cv.focus({preventScroll:true})}
   function convite(){est='convite';$('.inicio').hidden=true;$('.conv').hidden=false;$('.conv').scrollTop=0;$('.pts').textContent=vit?`Você fez ${pts} pontos`:'Você foi convidado!';$('.denovo').textContent=vit?'Jogar de novo':'Jogar';sim()}
   $('.jogar').onclick=$('.denovo').onclick=comecar;$('.pular').onclick=()=>{vit=0;convite()};

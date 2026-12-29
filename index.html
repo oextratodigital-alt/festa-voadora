@@ -74,7 +74,7 @@ form{display:grid;gap:15px;margin-top:22px}
 .preco .v{font:400 56px/1 "Lilita One",sans-serif;margin:8px 0 14px}
 .preco ul{margin:0 0 18px;padding-left:20px}.preco li{margin-bottom:6px}
 .preco button,.preco .btn{width:100%}
-.nota{font-size:14px;margin:12px 0 0}
+.nota{font-size:14px;margin:14px 0 0}ol.nota{padding-left:20px}#painel h3{margin-top:34px}#painel details{margin-top:20px;background:var(--pale);border-radius:16px;padding:14px 18px}#painel summary{font-weight:800;cursor:pointer;min-height:30px}button:disabled{opacity:.45;cursor:default}
 .faq{background:var(--pale)}
 .faq .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:22px}
 footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
@@ -107,7 +107,7 @@ footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
   <aside class="preco"><h3>Convite pronto para enviar</h3><div class="v" id="preco"></div>
     <ul><li>Um link só, para quantos convidados quiser</li><li>Abre no navegador, sem instalar nada</li><li>Quem não quiser jogar vai direto ao convite</li><li>Confirmações chegam no seu WhatsApp</li></ul>
     <a class="btn" id="pedir" target="_blank" rel="noopener" hidden>Pedir pelo WhatsApp</a>
-    <p class="nota" id="pnota"></p></aside>
+    <ol class="nota" id="passos"><li>Você envia o pedido pelo WhatsApp.</li><li>Recebe o código Pix na conversa e paga.</li><li>Recebe o link do convite para encaminhar.</li></ol><p class="nota" id="pnota"></p></aside>
 </div></section>
 <section class="faq"><div class="wrap"><h2>Antes de pedir</h2><div class="g">
   <div><h3>Dá para corrigir depois?</h3><p>Sim. Mande a correção e você recebe um link novo com os dados certos.</p></div>
@@ -117,9 +117,14 @@ footer{background:var(--ink);color:#fff;padding:26px 0;font-size:15px}
 <footer><div class="wrap">Festa Voadora. Os dados que aparecem no exemplo são fictícios.</div></footer>
 </main>
 <main id="painel" hidden><section><div class="wrap">
-  <h2>Painel de pedidos</h2><p style="margin-top:12px">Cole a mensagem de pedido que chegou no WhatsApp. Depois de conferir o Pix, envie ao cliente a resposta pronta.</p>
-  <label>Mensagem do pedido<textarea id="ped" rows="6"></textarea></label><button id="gerar">Gerar convite</button>
-  <div id="res" hidden><p id="resumo" style="margin-top:20px;font-weight:800"></p><label>Resposta para o cliente<textarea id="resp" rows="7" readonly></textarea></label><button id="copiar">Copiar resposta</button></div>
+  <h2>Painel de pedidos</h2><p style="margin-top:12px">Cole a mensagem de pedido que chegou no WhatsApp. O painel prepara a cobrança e o convite.</p>
+  <details id="pixbox"><summary>Seus dados do Pix</summary><p style="margin-top:10px">Ficam salvos só neste aparelho e não aparecem no site.</p>
+  <label>Tipo da chave<select id="ptipo"><option value="tel">Celular</option><option value="doc">CPF ou CNPJ</option><option value="email">E-mail</option><option value="ale">Aleatória</option></select></label>
+  <label>Chave Pix<input id="pchave" autocomplete="off"></label><div class="duo"><label>Seu nome<input id="pnome" maxlength="40" autocomplete="off"></label><label>Sua cidade<input id="pcidade" maxlength="30" autocomplete="off"></label></div></details>
+  <label>Mensagem do pedido<textarea id="ped" rows="6"></textarea></label><button id="gerar">Abrir pedido</button>
+  <div id="res" hidden><p id="resumo" style="margin-top:20px;font-weight:800"></p><h3>Primeiro, cobre</h3><label>Mensagem de cobrança<textarea id="cob" rows="6" readonly></textarea></label><button id="cocob">Copiar cobrança</button>
+  <label>Código Pix copia e cola<textarea id="codpix" rows="4" readonly></textarea></label><p class="nota" id="pixav"></p><button id="copix">Copiar código Pix</button>
+  <h3>Depois que o Pix cair, entregue</h3><label>Mensagem com o convite<textarea id="resp" rows="7" readonly></textarea></label><button id="copiar">Copiar convite</button></div>
   <p id="perro" role="status" style="margin-top:16px;font-weight:800"></p>
 </div></section></main>
 <script src="jogo.js"></script>
