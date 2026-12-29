@@ -1,0 +1,116 @@
+// Servidor da Festa Voadora (Cloudflare Workers). Só ele libera convites:
+// confere o pagamento na InfinitePay e assina o convite com uma chave que nunca sai daqui.
+// Os dados da festa não são guardados: só número do pedido, resumo criptográfico e situação.
+import { DurableObject } from 'cloudflare:workers';
+import { decodifica, valida, distancia } from './regras.js';
+
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const txt = s => new TextEncoder().encode(s);
+const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, ASS = { name: 'ECDSA', hash: 'SHA-256' };
+const DIA = 864e5, CORRECOES = 5;
+
+export class Loja extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS pedidos(id TEXT PRIMARY KEY, criado INTEGER, resumo TEXT, preco INTEGER, pago INTEGER DEFAULT 0, tx TEXT UNIQUE, correcoes INTEGER DEFAULT 0, nome_mudou INTEGER DEFAULT 0)`);
+    this.vezes = new Map();
+    ctx.blockConcurrencyWhile(async () => {
+      let k = await ctx.storage.get('chave');
+      if (!k) {
+        const par = await crypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
+        k = { priv: await crypto.subtle.exportKey('jwk', par.privateKey), pub: await crypto.subtle.exportKey('jwk', par.publicKey) };
+        await ctx.storage.put('chave', k);
+      }
+      this.pub = { kty: 'EC', crv: 'P-256', x: k.pub.x, y: k.pub.y };
+      this.kPriv = await crypto.subtle.importKey('jwk', k.priv, ALG, false, ['sign']);
+      this.kPub = await crypto.subtle.importKey('jwk', this.pub, ALG, false, ['verify']);
+    });
+  }
+  // no máximo `max` chamadas por hora para cada origem
+  limite(quem, max) {
+    const h = Math.floor(Date.now() / 36e5), k = quem + '|' + h;
+    if (this.vezes.size > 5000) this.vezes.clear();
+    const n = (this.vezes.get(k) || 0) + 1; this.vezes.set(k, n); return n <= max;
+  }
+  chave() { return this.pub; }
+  resumo(id, c) { return crypto.subtle.digest('SHA-256', txt(id + '|' + c)).then(b64u); }
+  pedido(id) { return this.sql.exec('SELECT * FROM pedidos WHERE id=?', String(id)).toArray()[0]; }
+  async criar(c, ip) {
+    if (!this.limite('criar' + ip, 15)) return null;
+    this.sql.exec('DELETE FROM pedidos WHERE (pago=0 AND criado<?) OR criado<?', Date.now() - 30 * DIA, Date.now() - 400 * DIA);
+    const id = 'FV-' + crypto.randomUUID();
+    this.sql.exec('INSERT INTO pedidos(id,criado,resumo,preco) VALUES(?,?,?,?)', id, Date.now(), await this.resumo(id, c), +this.env.CENTAVOS);
+    return id;
+  }
+  // pergunta à InfinitePay; nunca acredita no navegador nem no aviso recebido
+  async confirmar(id, tx, slug) {
+    const p = this.pedido(id);
+    if (!p) return 'inexistente';
+    if (p.pago) return 'pago';
+    if (typeof tx != 'string' || typeof slug != 'string' || !tx || !slug || tx.length > 100 || slug.length > 200) return 'aguardando';
+    const r = await fetch(this.env.PAGADOR + 'payment_check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handle: this.env.TAG, order_nsu: id, transaction_nsu: tx, slug }), signal: AbortSignal.timeout(10000) });
+    if (r.status >= 500 || r.status == 429) throw new Error('InfinitePay indisponível');
+    const d = await r.json().catch(() => ({}));
+    if (d.success !== true || d.paid !== true || !(d.amount >= p.preco) || !(d.paid_amount >= p.preco)) return 'aguardando';
+    // a mesma transação não paga dois pedidos
+    if (this.sql.exec('SELECT id FROM pedidos WHERE tx=? AND id<>?', tx, id).toArray().length) return 'aguardando';
+    this.sql.exec('UPDATE pedidos SET pago=1, tx=? WHERE id=?', tx, id);
+    return 'pago';
+  }
+  async assina(id, c) {
+    const corpo = c + '.' + (await this.resumo('ref', id)).slice(0, 16);
+    return corpo + '.' + b64u(await crypto.subtle.sign(ASS, this.kPriv, txt(corpo)));
+  }
+  async confere(v) {
+    const [c, ref, s, resto] = String(v).split('.');
+    if (!s || resto !== undefined) return null;
+    try { return await crypto.subtle.verify(ASS, this.kPub, deB64u(s), txt(c + '.' + ref)) ? { c, ref } : null; } catch { return null; }
+  }
+  async convite({ id, c, tx, slug, anterior }, ip) {
+    if (!this.limite('convite' + ip, 200)) return { situacao: 'limite' };
+    const s = await this.confirmar(id, tx, slug);
+    if (s != 'pago') return { situacao: s };
+    const novo = await this.resumo(id, c), ant = anterior ? await this.confere(anterior) : null, ref = (await this.resumo('ref', id)).slice(0, 16);
+    const p = this.pedido(id); // lido depois das esperas: daqui até o UPDATE nada se intromete
+    if (p.resumo == novo) return { situacao: 'pago', convite: await this.assina(id, c) };
+    if (!ant || ant.ref != ref) return { situacao: 'dados' };
+    if (p.correcoes >= CORRECOES) return { situacao: 'correcoes' };
+    const dist = distancia(decodifica(ant.c).nome, decodifica(c).nome);
+    if (dist > 2 || (dist && p.nome_mudou)) return { situacao: 'nome' };
+    this.sql.exec('UPDATE pedidos SET resumo=?, correcoes=correcoes+1, nome_mudou=MAX(nome_mudou,?) WHERE id=?', novo, dist ? 1 : 0, id);
+    return { situacao: 'pago', convite: await this.assina(id, c) };
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url), cors = { 'Access-Control-Allow-Origin': new URL(env.SITE).origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' };
+    const diz = (d, status = 200) => Response.json(d, { status, headers: cors });
+    if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const loja = env.LOJA.get(env.LOJA.idFromName('loja')), ip = req.headers.get('CF-Connecting-IP') || '';
+    try {
+      if (req.method == 'GET' && u.pathname == '/api/chave') return diz(await loja.chave());
+      if (req.method != 'POST') return diz({ erro: 'não encontrado' }, 404);
+      const t = await req.text(); if (t.length > 8000) return diz({ erro: 'grande demais' }, 413);
+      let b; try { b = JSON.parse(t); } catch { b = null; } if (!b || typeof b != 'object') return diz({ erro: 'pedido inválido' }, 400);
+      if (u.pathname == '/api/aviso') { // aviso da InfinitePay: vale só como gatilho para conferir
+        const s = await loja.confirmar(b.order_nsu, b.transaction_nsu, b.invoice_slug ?? b.slug);
+        return diz({ ok: s == 'pago' }, s == 'aguardando' ? 400 : 200);
+      }
+      if (!valida(b.c)) return diz({ erro: 'dados da festa inválidos' }, 400);
+      if (u.pathname == '/api/convite') return diz(await loja.convite({ id: b.id, c: b.c, tx: b.tx, slug: b.slug, anterior: b.anterior }, ip));
+      if (u.pathname == '/api/comprar') {
+        if (!env.TAG) return diz({ erro: 'vendas fechadas' }, 503);
+        const id = await loja.criar(b.c, ip); if (!id) return diz({ erro: 'muitas tentativas' }, 429);
+        const r = await fetch(env.PAGADOR + 'links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({ handle: env.TAG, order_nsu: id, redirect_url: env.SITE, webhook_url: u.origin + '/api/aviso', items: [{ quantity: 1, price: +env.CENTAVOS, description: 'Convite-jogo de aniversário' }] }) });
+        const d = await r.json(), url = d.url || d.link || d.checkout_url;
+        if (!r.ok || !/^https:\/\//.test(url)) { console.log('links', r.status, JSON.stringify(d).slice(0, 300)); return diz({ erro: 'pagamento indisponível' }, 502); }
+        return diz({ id, url });
+      }
+      return diz({ erro: 'não encontrado' }, 404);
+    } catch (e) { console.log(u.pathname, String(e)); return diz({ erro: 'tente de novo' }, 503); }
+  }
+};
