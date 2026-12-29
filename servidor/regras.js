@@ -1,8 +1,8 @@
-const TEMAS = ['ceu', 'mar', 'espaco', 'dino'], CAMPOS = ['nome', 'idade', 'data', 'hora', 'local', 'end', 'fone', 'msg'], MAX = [20, 2, 10, 5, 60, 120, 20, 160];
+const TEMAS = ['ceu', 'mar', 'espaco', 'dino'], CAMPOS = ['nome', 'idade', 'data', 'hora', 'local', 'end', 'fone', 'msg', 'premio'], MAX = [20, 2, 10, 5, 60, 120, 20, 160, 60];
 export function decodifica(c) {
   try {
     const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0))));
-    if (!Array.isArray(a) || a.length != 9 || a.some(x => typeof x != 'string')) return null;
+    if (!Array.isArray(a) || a.length != 10 || a.some(x => typeof x != 'string')) return null;
     return { tema: a[0], ...Object.fromEntries(CAMPOS.map((k, i) => [k, a[i + 1]])) };
   } catch { return null; }
 }
