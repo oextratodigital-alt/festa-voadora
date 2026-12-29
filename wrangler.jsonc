@@ -3,6 +3,7 @@
   "main": "servidor/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "LOJA", "class_name": "Loja" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Loja"] }],
   "vars": {
