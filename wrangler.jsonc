@@ -12,6 +12,8 @@
     "CENTAVOS": "990",
     // O primeiro é o principal. O antigo fica para quem começou a compra por ele.
     "SITE": "https://festavoadora.pages.dev/ https://oextratodigital-alt.github.io/festa-voadora/",
+    // Resumo SHA-256 da chave do painel de vendas (/#vendas=CHAVE). A chave não fica aqui.
+    "PAINEL": "KeWUrBukWg4evghpvWuoiP1QKUhUlczvhl9h6M-rlqk",
     "PAGADOR": "https://api.checkout.infinitepay.io/"
   }
 }

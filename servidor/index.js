@@ -17,6 +17,9 @@ export class Loja extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pedidos(id TEXT PRIMARY KEY, criado INTEGER, resumo TEXT, preco INTEGER, pago INTEGER DEFAULT 0, tx TEXT UNIQUE, correcoes INTEGER DEFAULT 0, nome_mudou INTEGER DEFAULT 0)`);
     this.sql.exec('CREATE TABLE IF NOT EXISTS convites(busca TEXT PRIMARY KEY, dado BLOB, expira INTEGER)');
+    // de qual link de divulgação veio cada visita e pedido; só contagem, nada sobre a pessoa
+    this.sql.exec('CREATE TABLE IF NOT EXISTS visitas(dia TEXT, de TEXT, n INTEGER, PRIMARY KEY(dia,de))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS origens(id TEXT PRIMARY KEY, de TEXT)');
     this.vezes = new Map();
     ctx.blockConcurrencyWhile(async () => {
       let k = await ctx.storage.get('chave');
@@ -63,6 +66,8 @@ export class Loja extends DurableObject {
   limpa() {
     this.sql.exec('DELETE FROM convites WHERE expira<=?', Date.now());
     this.sql.exec('DELETE FROM pedidos WHERE (pago=0 AND criado<?) OR criado<?', Date.now() - 30 * DIA, Date.now() - 400 * DIA);
+    this.sql.exec('DELETE FROM origens WHERE id NOT IN (SELECT id FROM pedidos)');
+    this.sql.exec('DELETE FROM visitas WHERE dia<?', new Date(Date.now() - 400 * DIA).toISOString().slice(0, 10));
   }
   async alarm() {
     this.limpa();
@@ -72,11 +77,26 @@ export class Loja extends DurableObject {
   chave() { return this.pub; }
   resumo(id, c) { return crypto.subtle.digest('SHA-256', txt(id + '|' + c)).then(b64u); }
   pedido(id) { return this.sql.exec('SELECT * FROM pedidos WHERE id=?', String(id)).toArray()[0]; }
-  async criar(c, ip) {
+  visita(de, ip) {
+    if (!this.limite('visita' + ip, 30)) return;
+    const dia = new Date().toISOString().slice(0, 10);
+    // teto de links diferentes por dia, para ninguém encher o banco com nomes inventados
+    if (this.sql.exec('SELECT COUNT(*) n FROM visitas WHERE dia=?', dia).one().n >= 300 && !this.sql.exec('SELECT 1 FROM visitas WHERE dia=? AND de=?', dia, de).toArray().length) return;
+    this.sql.exec('INSERT INTO visitas VALUES(?,?,1) ON CONFLICT(dia,de) DO UPDATE SET n=n+1', dia, de);
+  }
+  async vendas(k) {
+    if (typeof k != 'string' || !this.env.PAINEL || b64u(await crypto.subtle.digest('SHA-256', txt(k))) != this.env.PAINEL) return null;
+    const t = {}, l = de => t[de] ??= { de, visitas: 0, pedidos: 0, vendas: 0, centavos: 0 };
+    for (const r of this.sql.exec('SELECT de, SUM(n) n FROM visitas GROUP BY de')) l(r.de).visitas = r.n;
+    for (const r of this.sql.exec("SELECT COALESCE(o.de,'sem-marca') de, COUNT(*) n, SUM(p.pago) v, SUM(p.pago*p.preco) c FROM pedidos p LEFT JOIN origens o ON o.id=p.id GROUP BY 1")) Object.assign(l(r.de), { pedidos: r.n, vendas: r.v, centavos: r.c });
+    return Object.values(t).sort((a, b) => b.vendas - a.vendas || b.visitas - a.visitas);
+  }
+  async criar(c, ip, de) {
     if (!this.limite('criar' + ip, 15)) return null;
     this.limpa();
     const id = 'FV-' + crypto.randomUUID();
     this.sql.exec('INSERT INTO pedidos(id,criado,resumo,preco) VALUES(?,?,?,?)', id, Date.now(), await this.resumo(id, c), +this.env.CENTAVOS);
+    this.sql.exec('INSERT INTO origens VALUES(?,?)', id, de);
     return id;
   }
   // pergunta à InfinitePay; nunca acredita no navegador nem no aviso recebido
@@ -141,11 +161,14 @@ export default {
         const s = await loja.confirmar(b.order_nsu, b.transaction_nsu, b.invoice_slug ?? b.slug);
         return diz({ ok: s == 'pago' }, s == 'aguardando' ? 400 : 200);
       }
+      const de = /^[a-z0-9-]{1,24}$/.test(b.de) ? b.de : 'direto';
+      if (u.pathname == '/api/visita') { await loja.visita(de, ip); return diz({ ok: true }); }
+      if (u.pathname == '/api/vendas') { const v = await loja.vendas(b.k); return v ? diz({ origens: v }) : diz({ erro: 'chave inválida' }, 403); }
       if (!valida(b.c)) return diz({ erro: 'dados da festa inválidos' }, 400);
       if (u.pathname == '/api/convite') return diz(await loja.convite({ id: b.id, c: b.c, tx: b.tx, slug: b.slug, anterior: b.anterior }, ip));
       if (u.pathname == '/api/comprar') {
         if (!env.TAG) return diz({ erro: 'vendas fechadas' }, 503);
-        const id = await loja.criar(b.c, ip); if (!id) return diz({ erro: 'muitas tentativas' }, 429);
+        const id = await loja.criar(b.c, ip, de); if (!id) return diz({ erro: 'muitas tentativas' }, 429);
         const r = await fetch(env.PAGADOR + 'links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
           body: JSON.stringify({ handle: env.TAG, order_nsu: id, redirect_url: site, webhook_url: u.origin + '/api/aviso', items: [{ quantity: 1, price: +env.CENTAVOS, description: 'Convite-jogo de aniversário' }] }) });
         const d = await r.json(), url = d.url;
