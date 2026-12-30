@@ -3,7 +3,8 @@ Convite de aniversário em forma de jogo. Site estático (`index.html`, `jogo.js
 
 - O servidor cria a cobrança na InfinitePay, confere o pagamento e só então assina o convite. O site só abre convites assinados (`#v=`).
 - A chave de assinatura é criada dentro do servidor e nunca sai dele. Aqui só entra a chave pública.
-- O servidor não guarda os dados da festa, só número do pedido, resumo criptográfico e situação.
+- Do pedido, o servidor guarda só número, resumo criptográfico e situação. O convite pago fica cifrado, abre pelo link curto (`/nome-codigo`) e é apagado 30 dias depois da festa.
+- `functions/[convite].js` (Cloudflare Pages) põe o nome na prévia do WhatsApp e impede indexação.
 - `#painel`: ajuda a quem pagou e não recebeu. Também depende da confirmação do servidor.
 
 Para ligar: `TAG` em `wrangler.jsonc`; depois de publicar o servidor, `SERVIDOR` e `CHAVE` (resposta de `/api/chave`) em `loja.js`. O preço fica em `CENTAVOS` nos dois arquivos.

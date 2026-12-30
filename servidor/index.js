@@ -1,6 +1,7 @@
 // Servidor da Festa Voadora (Cloudflare Workers). Só ele libera convites:
 // confere o pagamento na InfinitePay e assina o convite com uma chave que nunca sai daqui.
-// Os dados da festa não são guardados: só número do pedido, resumo criptográfico e situação.
+// Do pedido guarda só número, resumo criptográfico e situação. O convite pago fica cifrado com uma
+// chave tirada do próprio link e é apagado 30 dias depois da festa.
 import { DurableObject } from 'cloudflare:workers';
 import { decodifica, valida, distancia } from './regras.js';
 
@@ -8,13 +9,14 @@ const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,
 const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const txt = s => new TextEncoder().encode(s);
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, ASS = { name: 'ECDSA', hash: 'SHA-256' };
-const DIA = 864e5, CORRECOES = 5;
+const DIA = 864e5, CORRECOES = 5, LETRAS = '23456789abcdefghijkmnpqrstuvwxyz'; // 32 letras, sem as que confundem
 
 export class Loja extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pedidos(id TEXT PRIMARY KEY, criado INTEGER, resumo TEXT, preco INTEGER, pago INTEGER DEFAULT 0, tx TEXT UNIQUE, correcoes INTEGER DEFAULT 0, nome_mudou INTEGER DEFAULT 0)`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS convites(busca TEXT PRIMARY KEY, dado BLOB, expira INTEGER)');
     this.vezes = new Map();
     ctx.blockConcurrencyWhile(async () => {
       let k = await ctx.storage.get('chave');
@@ -23,6 +25,9 @@ export class Loja extends DurableObject {
         k = { priv: await crypto.subtle.exportKey('jwk', par.privateKey), pub: await crypto.subtle.exportKey('jwk', par.publicKey) };
         await ctx.storage.put('chave', k);
       }
+      let g = await ctx.storage.get('segredo');
+      if (!g) { g = crypto.getRandomValues(new Uint8Array(32)); await ctx.storage.put('segredo', g); }
+      this.segredo = await crypto.subtle.importKey('raw', g, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       this.pub = { kty: 'EC', crv: 'P-256', x: k.pub.x, y: k.pub.y };
       this.kPriv = await crypto.subtle.importKey('jwk', k.priv, ALG, false, ['sign']);
       this.kPub = await crypto.subtle.importKey('jwk', this.pub, ALG, false, ['verify']);
@@ -34,12 +39,42 @@ export class Loja extends DurableObject {
     if (this.vezes.size > 5000) this.vezes.clear();
     const n = (this.vezes.get(k) || 0) + 1; this.vezes.set(k, n); return n <= max;
   }
+  // link curto: o código do pedido é sempre o mesmo, então a correção aparece no link já enviado
+  async guarda(id, c, v) {
+    const expira = Math.min(Date.parse(decodifica(c).data) + 30 * DIA, Date.now() + 730 * DIA);
+    if (!(expira > Date.now())) return;
+    const m = new Uint8Array(await crypto.subtle.sign('HMAC', this.segredo, txt('link|' + id))), cod = [...m.slice(0, 10)].map(b => LETRAS[b & 31]).join('');
+    const iv = crypto.getRandomValues(new Uint8Array(12)), cifra = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cofre(cod, 'encrypt'), txt(v)));
+    const dado = new Uint8Array(12 + cifra.length); dado.set(iv); dado.set(cifra, 12);
+    this.sql.exec('INSERT OR REPLACE INTO convites VALUES(?,?,?)', await this.resumo('busca', cod), dado.buffer, expira);
+    if (!await this.ctx.storage.getAlarm()) await this.ctx.storage.setAlarm(Date.now() + DIA);
+    return cod;
+  }
+  async cofre(cod, uso) { return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', txt('cofre|' + cod)), 'AES-GCM', false, [uso]); }
+  async ver(cod, ip) {
+    const k = 'erros' + ip + '|' + Math.floor(Date.now() / 36e5);
+    if (this.vezes.get(k) > 60) return null; // chutou códigos demais nesta hora
+    const l = this.sql.exec('SELECT dado FROM convites WHERE busca=? AND expira>?', await this.resumo('busca', cod), Date.now()).toArray()[0];
+    if (!l) { this.limite('erros' + ip, 60); return null; }
+    const d = new Uint8Array(l.dado);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, await this.cofre(cod, 'decrypt'), d.slice(12)));
+  }
+  // faxina diária: apaga convites vencidos e pedidos velhos
+  limpa() {
+    this.sql.exec('DELETE FROM convites WHERE expira<=?', Date.now());
+    this.sql.exec('DELETE FROM pedidos WHERE (pago=0 AND criado<?) OR criado<?', Date.now() - 30 * DIA, Date.now() - 400 * DIA);
+  }
+  async alarm() {
+    this.limpa();
+    if (this.sql.exec('SELECT 1 FROM convites LIMIT 1').toArray().length) await this.ctx.storage.setAlarm(Date.now() + DIA);
+  }
+  async entrega(id, c) { const convite = await this.assina(id, c); return { situacao: 'pago', convite, curto: await this.guarda(id, c, convite) }; }
   chave() { return this.pub; }
   resumo(id, c) { return crypto.subtle.digest('SHA-256', txt(id + '|' + c)).then(b64u); }
   pedido(id) { return this.sql.exec('SELECT * FROM pedidos WHERE id=?', String(id)).toArray()[0]; }
   async criar(c, ip) {
     if (!this.limite('criar' + ip, 15)) return null;
-    this.sql.exec('DELETE FROM pedidos WHERE (pago=0 AND criado<?) OR criado<?', Date.now() - 30 * DIA, Date.now() - 400 * DIA);
+    this.limpa();
     const id = 'FV-' + crypto.randomUUID();
     this.sql.exec('INSERT INTO pedidos(id,criado,resumo,preco) VALUES(?,?,?,?)', id, Date.now(), await this.resumo(id, c), +this.env.CENTAVOS);
     return id;
@@ -74,7 +109,7 @@ export class Loja extends DurableObject {
     if (s != 'pago') return { situacao: s };
     const novo = await this.resumo(id, c), ant = anterior ? await this.confere(anterior) : null, ref = (await this.resumo('ref', id)).slice(0, 16);
     const p = this.pedido(id); // lido depois das esperas: daqui até o UPDATE nada se intromete
-    if (p.resumo == novo) return { situacao: 'pago', convite: await this.assina(id, c) };
+    if (p.resumo == novo) return this.entrega(id, c);
     if (!ant || ant.ref != ref) return { situacao: 'dados' };
     if (p.correcoes >= CORRECOES) return { situacao: 'correcoes' };
     // depois da festa não há o que corrigir: evita reaproveitar a compra em outra festa
@@ -83,7 +118,7 @@ export class Loja extends DurableObject {
     const dist = distancia(antes.nome, depois.nome), max = Math.min(antes.nome.trim().length, depois.nome.trim().length) < 5 ? 1 : 2;
     if (dist > max || (dist && p.nome_mudou)) return { situacao: 'nome' };
     this.sql.exec('UPDATE pedidos SET resumo=?, correcoes=correcoes+1, nome_mudou=MAX(nome_mudou,?) WHERE id=?', novo, dist ? 1 : 0, id);
-    return { situacao: 'pago', convite: await this.assina(id, c) };
+    return this.entrega(id, c);
   }
 }
 
@@ -97,6 +132,8 @@ export default {
     const loja = env.LOJA.get(env.LOJA.idFromName('loja')), ip = req.headers.get('CF-Connecting-IP') || '';
     try {
       if (req.method == 'GET' && u.pathname == '/api/chave') return diz(await loja.chave());
+      const cod = /^\/api\/ver\/([2-9a-km-np-z]{10})$/.exec(u.pathname)?.[1];
+      if (req.method == 'GET' && cod) { const convite = await loja.ver(cod, ip); return convite ? diz({ convite }) : diz({ erro: 'não encontrado' }, 404); }
       if (req.method != 'POST') return diz({ erro: 'não encontrado' }, 404);
       const t = await req.text(); if (t.length > 8000) return diz({ erro: 'grande demais' }, 413);
       let b; try { b = JSON.parse(t); } catch { b = null; } if (!b || typeof b != 'object') return diz({ erro: 'pedido inválido' }, 400);

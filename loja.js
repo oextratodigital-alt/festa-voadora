@@ -22,27 +22,29 @@ const abre=async v=>{try{const[c,ref,s,x]=v.split('.');if(!s||x!==undefined||!CH
   const k=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',...CHAVE},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,b(s),new TextEncoder().encode(c+'.'+ref))?dec(c):null}catch{return null}};
 const NAO={passou:'Esta festa já aconteceu, então o convite não pode mais ser alterado. Para outra festa, é preciso comprar outro convite.',dados:'Os dados deste navegador não são os da compra. Peça ajuda pelo WhatsApp.',correcoes:'Este convite já foi corrigido 5 vezes. Peça ajuda pelo WhatsApp.',nome:'A correção vale para acertar o nome da mesma criança. Para outra criança, é preciso comprar outro convite.',limite:'Muitas tentativas seguidas. Tente de novo daqui a uma hora.',inexistente:'Não encontramos esta compra. Peça ajuda pelo WhatsApp.'};
-const base=()=>location.origin+location.pathname,antigo=location.hostname.endsWith('github.io'),site=()=>antigo?ENDERECO:base();
-// o nome no link é só enfeite: quem vale é a parte assinada
-const linkDe=(nome,v)=>{const n=nome.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');return site()+'#'+(n?`festa-de-${n}&`:'')+'v='+v};
+const base=()=>location.origin+location.pathname.replace(/[^/]*$/,''),antigo=location.hostname.endsWith('github.io'),site=()=>antigo?ENDERECO:base();
+// o nome no link é só enfeite: quem vale é o código no fim (curto) ou a parte assinada (longo)
+const linkDe=(nome,v,k)=>{const n=nome.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(k)return site()+(n?n+'-':'')+k;return site()+'#'+(n?`festa-de-${n}&`:'')+'v='+v};
 const ajuda=(id,d,extra='')=>`https://wa.me/${WHATS}?text=`+encodeURIComponent(`Oi! Preciso de ajuda com o convite. ${extra}${id?`Compra ${id}. `:''}${d?'\n\nPedido: '+cod(d):''}`);
 const busca=new URLSearchParams(location.search);
+const curto=antigo?null:/^\/(?:.*-)?([2-9a-km-np-z]{10})$/.exec(location.pathname.toLowerCase())?.[1];
 const hash=location.hash.slice(1),ehConv=h=>/(^|&)[vc]=/.test(h);
 // endereço antigo leva ao novo, menos para quem tem compra guardada neste navegador
 if(antigo&&!busca.has('order_nsu')&&!busca.has('pedido')&&!Object.keys(lerPed()).length)location.replace(ENDERECO+location.search+location.hash);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ehConv(hash)||hash=='painel'||h=='painel'||ehConv(h))location.reload()});
 const st=(t,p)=>{$('et').textContent=t;$('ep').textContent=p};
-if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela cheia
+if(ehConv(hash)||curto){ // convite recebido por um convidado: só o jogo, em tela cheia
+  const acha=async()=>{if(!curto)return hash.replace(/^(.*&)?[vc]=/,'');const r=await fetch(SERVIDOR+'api/ver/'+curto,{signal:AbortSignal.timeout(20000)});if(r.ok)return(await r.json()).convite;if(r.status==404)return'';throw 0};
   $('loja').hidden=true;
-  abre(hash.replace(/^(.*&)?[vc]=/,'')).then(o=>{
-    if(!o){$('entrega').hidden=false;$('eajuda').hidden=true;return st('Este convite não abriu','O link pode ter sido cortado. Peça o link completo para quem convidou você.')}
+  acha().then(abre).then(o=>{
+    if(!o){$('entrega').hidden=false;$('eajuda').hidden=true;return st('Este convite não abriu',curto?'Confira se o link está completo. Convites saem do ar 30 dias depois da festa.':'O link pode ter sido cortado. Peça o link completo para quem convidou você.')}
     document.title=`Convite de ${o.nome}`;document.body.replaceChildren();document.body.className='full';
     const p=document.createElement('div');p.className='phone';document.body.append(p);criarJogo(p,o);
-    const a=document.createElement('a');a.className='lk quero';a.href=site();a.target='_blank';a.rel='noopener';a.textContent='Quero um convite assim';p.querySelector('.card').append(a)});
+    const a=document.createElement('a');a.className='lk quero';a.href=site();a.target='_blank';a.rel='noopener';a.textContent='Quero um convite assim';p.querySelector('.card').append(a)}).catch(()=>{$('entrega').hidden=false;$('eajuda').hidden=true;st('O convite não carregou','Confira sua internet e tente de novo.');$('edenovo').hidden=false;$('edenovo').textContent='Tentar de novo';$('edenovo').onclick=()=>location.reload()});
 }else if(SERVIDOR&&(busca.has('order_nsu')||busca.has('pedido'))){ // volta do pagamento
   $('loja').hidden=true;$('entrega').hidden=false;
   const id=busca.get('order_nsu')||busca.get('pedido');
-  const mostra=p=>{const l=linkDe(p.d.nome,p.v);history.replaceState(null,'','?pedido='+encodeURIComponent(id));
+  const mostra=p=>{const l=linkDe(p.d.nome,p.v,p.k);history.replaceState(null,'','?pedido='+encodeURIComponent(id));
     st(`O convite de ${p.d.nome} está pronto!`,'Este link é o mesmo para todos os convidados. Mande no grupo ou um por um, para quantas pessoas quiser. As confirmações chegam no seu WhatsApp. O link também fica guardado neste navegador.');
     $('elink').value=l;$('eok').hidden=false;$('eajuda').href=ajuda(id,p.d);
     $('ezap').href='https://wa.me/?text='+encodeURIComponent(`Você foi convidado para o aniversário de ${p.d.nome}! Jogue para abrir o convite: ${l}`);$('eabre').href=l;
@@ -51,12 +53,12 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   const confere=async()=>{
     const p=umPed(id);$('eajuda').href=ajuda(id,p?.d);$('edenovo').hidden=true;
     if(!p)return st('Abra no navegador da compra','Os dados da festa ficaram no navegador em que você montou o convite. Abra o site nele, ou peça ajuda pelo WhatsApp.');
-    if(p.v)return mostra(p);
+    if(p.v){if(!p.k)try{const r=await chama('convite',{id,c:cod(p.d)});if(r.curto){p.k=r.curto;gravaPed(id,p)}}catch{}return mostra(p)}
     if(busca.get('transaction_nsu')){p.tx=busca.get('transaction_nsu');p.slug=busca.get('slug')||'';gravaPed(id,p)}
     st('Confirmando o pagamento','Isso leva alguns segundos.');
     for(let i=0;i<5;i++){if(i)await new Promise(r=>setTimeout(r,2500));
       let r;try{r=await chama('convite',{id,c:cod(p.d),tx:p.tx,slug:p.slug})}catch{continue}
-      if(r.convite){p.v=r.convite;gravaPed(id,p);return mostra(p)}
+      if(r.convite){p.v=r.convite;p.k=r.curto;gravaPed(id,p);return mostra(p)}
       if(NAO[r.situacao])return st('Não deu para liberar o convite',NAO[r.situacao])}
     st('Ainda não encontramos o pagamento','Se você já pagou, espere um minuto e confira de novo. Se não aparecer, fale com a gente.');$('edenovo').hidden=false};
   $('edenovo').onclick=confere;confere();
@@ -68,7 +70,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
     try{const r=await chama('convite',{id,c:m[1]});
       if(!r.convite){$('perro').textContent=r.situacao=='aguardando'?'Esta compra ainda não consta como paga. Não envie o convite. Confira a venda no app da InfinitePay.':(NAO[r.situacao]||'Não deu para liberar.');return}
       $('perro').textContent='';$('res').hidden=false;$('resumo').textContent=`Pagamento confirmado. ${o.nome}, ${o.idade} anos, ${o.data.split('-').reverse().join('/')} às ${o.hora}.`;
-      $('resp').value=`Pagamento confirmado, obrigado! Aqui está o convite de ${o.nome}:\n\n${linkDe(o.nome,r.convite)}\n\nÉ só encaminhar esse link para os convidados.`
+      $('resp').value=`Pagamento confirmado, obrigado! Aqui está o convite de ${o.nome}:\n\n${linkDe(o.nome,r.convite,r.curto)}\n\nÉ só encaminhar esse link para os convidados.`
     }catch{$('perro').textContent='O servidor não respondeu. Tente de novo em um minuto.'}};
   $('copiar').onclick=async()=>{try{await navigator.clipboard.writeText($('resp').value);$('copiar').textContent='Copiado'}catch{$('resp').select()}};
 }else{
@@ -84,7 +86,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
   // quem pagou e fechou a página encontra o convite aqui quando volta ao site
   const ultimo=Object.entries(lerPed()).sort((a,b)=>b[1].q-a[1].q)[0]||null;
   if(SERVIDOR&&ultimo){const[id,p]=ultimo,f=$('volta'),pinta=()=>{f.hidden=false;f.textContent=p.v?`Ver o convite de ${p.d.nome}`:`O convite de ${p.d.nome} foi pago? Toque para receber`};f.href=base()+'?pedido='+encodeURIComponent(id);pinta();
-    if(!p.v)chama('convite',{id,c:cod(p.d),tx:p.tx,slug:p.slug}).then(r=>{if(r.convite){p.v=r.convite;gravaPed(id,p);pinta()}}).catch(()=>{})}
+    if(!p.v)chama('convite',{id,c:cod(p.d),tx:p.tx,slug:p.slug}).then(r=>{if(r.convite){p.v=r.convite;p.k=r.curto;gravaPed(id,p);pinta()}}).catch(()=>{})}
   function muda(){CAMPOS.forEach(k=>D[k]=$(k).value.trim().slice(0,MAX[k]));$('cpremio').hidden=!$('tempremio').checked;if(!$('tempremio').checked)D.premio='';jogo.mudar({...D});try{localStorage.setItem('fv-rascunho',JSON.stringify(D))}catch{}
     document.querySelectorAll('#tg button').forEach(b=>b.ariaPressed=String(b.dataset.t==D.tema));
     $('comprar').hidden=!SERVIDOR;$('passos2').hidden=$('jaera').hidden=!SERVIDOR;$('pnota').textContent=SERVIDOR?'':'As vendas ainda não estão abertas. Teste à vontade.';$('jaera').href=ultimo?ajuda(ultimo[0],ultimo[1].d,'Já paguei e não recebi. '):ajuda('',D,'Já paguei e não recebi. ')}
@@ -99,7 +101,7 @@ if(ehConv(hash)){ // convite recebido por um convidado: só o jogo, em tela chei
     try{
       if(corrige){const p=umPed(corrige),r=await chama('convite',{id:corrige,c:cod(D),anterior:p.v});
         if(!r.convite){erro(NAO[r.situacao]||'Não deu para salvar. Peça ajuda pelo WhatsApp.');return}
-        gravaPed(corrige,{...p,d:{...D},v:r.convite});try{sessionStorage.removeItem('fv-corrige')}catch{}location.href=base()+'?pedido='+encodeURIComponent(corrige);return}
+        gravaPed(corrige,{...p,d:{...D},v:r.convite,k:r.curto});try{sessionStorage.removeItem('fv-corrige')}catch{}location.href=base()+'?pedido='+encodeURIComponent(corrige);return}
       // sem lugar para guardar o pedido o cliente pagaria e não receberia: para antes de cobrar
       if(!gravaPed('teste',{})){erro('Este navegador bloqueia o armazenamento. Abra o site em outro navegador para comprar.');return}
       const l=lerPed();delete l.teste;localStorage.setItem('fv-pedidos',JSON.stringify(l));
